@@ -1,17 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Lora, Karla } from "next/font/google";
+import { Space_Grotesk, Inter } from "next/font/google";
 import "./globals.css";
 import { SessionProvider } from "@/lib/store";
 import { Shell } from "@/components/Shell";
 
-const lora = Lora({
+const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
   weight: ["500", "600", "700"],
   variable: "--display",
 });
-const karla = Karla({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700"],
   variable: "--body",
 });
 
@@ -24,13 +24,13 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#fff8f3",
+  themeColor: "#0b0c0f",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${lora.variable} ${karla.variable}`}>
+      <body className={`${spaceGrotesk.variable} ${inter.variable}`}>
         <SessionProvider>
           <Shell>{children}</Shell>
         </SessionProvider>

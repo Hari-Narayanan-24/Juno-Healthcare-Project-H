@@ -2,35 +2,28 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
-const STEPS = [
-  { path: "/start", label: "Your letter" },
-  { path: "/scan", label: "What we found" },
-  { path: "/call", label: "The call" },
-  { path: "/result", label: "Your result" },
+const TABS = [
+  { path: "/", label: "Home" },
+  { path: "/start", label: "Letter" },
+  { path: "/scan", label: "Scan" },
+  { path: "/call", label: "Call" },
+  { path: "/result", label: "Result" },
+  { path: "/cases", label: "Cases" },
+  { path: "/voices", label: "Voices" },
+  { path: "/keys", label: "Keys" },
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const [dark, setDark] = useState(false);
 
   useEffect(() => {
-    const stored = localStorage.getItem("recourse-theme");
-    const prefers = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const isDark = stored ? stored === "dark" : prefers;
-    setDark(isDark);
-    document.documentElement.dataset.theme = isDark ? "dark" : "light";
+    document.documentElement.dataset.theme = "dark";
   }, []);
 
-  const toggle = () => {
-    const next = !dark;
-    setDark(next);
-    document.documentElement.dataset.theme = next ? "dark" : "light";
-    localStorage.setItem("recourse-theme", next ? "dark" : "light");
-  };
-
-  const activeIdx = STEPS.findIndex((s) => pathname.startsWith(s.path));
+  const isActive = (path: string) =>
+    path === "/" ? pathname === "/" : pathname.startsWith(path);
 
   return (
     <>
@@ -39,26 +32,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <Link href="/" className="brand">
             <span className="brand-mark">R</span> Recourse
           </Link>
-          {activeIdx >= 0 && (
-            <nav className="steps" aria-label="Progress">
-              {STEPS.map((s, i) => (
-                <span key={s.path} style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  {i > 0 && <span className="step-sep">→</span>}
-                  <span className={`step ${i < activeIdx ? "done" : i === activeIdx ? "now" : ""}`}>
-                    {i < activeIdx ? "✓ " : ""}
-                    {s.label}
-                  </span>
-                </span>
-              ))}
-            </nav>
-          )}
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Link href="/voices" className="topnav-link" data-active={pathname === "/voices"}>Voices</Link>
-            <Link href="/keys" className="topnav-link" data-active={pathname === "/keys"}>Keys</Link>
-            <button className="theme-btn" onClick={toggle} aria-label="Toggle theme">
-              {dark ? "☀" : "☾"}
-            </button>
-          </div>
+          <nav className="navtabs" aria-label="Navigation">
+            {TABS.map((t) => (
+              <Link key={t.path} href={t.path} className={`navtab ${isActive(t.path) ? "on" : ""}`}>
+                {t.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </header>
       <main>{children}</main>

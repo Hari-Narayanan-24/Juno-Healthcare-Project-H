@@ -1,16 +1,38 @@
-# Recourse — push to talk against your insurer
+# Recourse
 
-They denied the claim. Talk them out of it.
+**They said no. Say it back, better.**
 
-Paste the denial letter your insurer sent you (or upload the document), see
-your **real chance of recovering the money**, then debate the insurer with an
-AI coach in your corner — **push-to-talk in your own language**, live
-transcription + translation, chat mode when you can't speak out loud, and a
-full recorded conversation + drafted appeal letter at the end.
+## The problem
 
-Built for the Consumer Care track — targeting the "confusing bills and long
-phone calls" problem head on. UK-flavoured (ICOBS 8.1, Financial Ombudsman
-Service), but the flow works for any insurer and any letter.
+Every year, health insurers deny claims that should have been paid.
+The appeal process is designed to wear people down: a letter full of
+jargon, a policy document nobody reads, and a phone call where a
+trained rep says "that's our assessment" until you give up. Most
+people do give up. Not because they're wrong, but because arguing
+with an insurer takes knowledge, confidence and language they don't
+have. If English isn't your first language, it's even harder.
+
+## What Recourse does
+
+Recourse is an AI claims advocate. You paste the denial letter your
+insurer sent you, and it does what a good advocate would:
+
+1. **Reads the letter against the insurer's own policy wording.**
+   We captured the real published documents (Aviva's Healthier
+   Solutions terms, Bupa's By You policy guide) into a vector store.
+   Nothing is made up, and you can read every clause in the app.
+2. **Gives you a straight answer.** Winnable, worth disputing, or
+   honestly not claimable, with the exact clauses that decide it and
+   your chance of recovery.
+3. **Takes the call with you.** A live debate room where the
+   insurance agent is the human on the other side. Hold the mic
+   while they speak; your AI agent listens, thinks, and argues back
+   out loud, in your own cloned voice, in your own language. Or flip
+   one toggle and speak yourself, translated live. A coach feeds the
+   next point every turn.
+4. **Leaves you with proof.** Every conversation is saved as a
+   numbered case: full transcript, outcome, and a ready-to-send
+   appeal letter, retrievable any time from the Cases tab.
 
 ## Run it
 
@@ -19,38 +41,31 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-Works **immediately with zero API keys**: two real UK case studies
-(Aviva "pre-existing" denial · Bupa "no GP referral" denial) plus a
-heuristic scanner for any letter you paste.
+Works immediately with a built-in demo case. For live AI, create
+`.env.local` next to `package.json` (the Keys tab in the app shows
+the exact block):
 
-## Go live — one file, one env
+```
+LLM_API_KEY=your_openai_key
+ELEVENLABS_API_KEY=your_elevenlabs_key
+NEXT_PUBLIC_FORCE_DEMO=false
+```
 
-Copy `.env.example` → `.env.local`, drop in your keys, set
-`NEXT_PUBLIC_FORCE_DEMO=false`, restart. That's it.
+OpenAI powers the letter analysis, the live rep, the coach and the
+semantic policy matching. ElevenLabs powers push-to-talk
+transcription, voice cloning and every spoken line.
 
-| Key | What it unlocks |
-| --- | --- |
-| `LLM_API_KEY` (+ `LLM_BASE_URL`, `LLM_MODEL`, `LLM_PROVIDER`) | Real letter analysis, live insurer-rep debate, live coaching. **Any provider** — OpenAI, Groq, Anthropic, OpenRouter, Ollama… |
-| `ELEVENLABS_API_KEY` | Real push-to-talk: your voice transcribed (any language), translated, and the rep's replies spoken aloud |
-| `NEXT_PUBLIC_SUPABASE_URL` + keys | Auth + saved case history + document storage (`supabase/schema.sql`) |
+## The demo
 
-Every knob — models, voices, languages, token budgets — lives in
-**`config/app.config.ts`**. Change things there, nowhere else.
-
-## The flow
-
-1. **Home** — what Recourse does, one button in.
-2. **Your letter** (`/start`) — paste or upload the denial, pick insurer + the
-   language you'll speak. Two one-click sample cases if you have no letter handy.
-3. **Scan** (`/scan`) — recovery-chance meter, the denial ground, and your
-   points of leverage (strongest first, quoting the letter's own wording).
-4. **Debate** (`/debate`) — the call. REC timer running, push-to-talk or chat,
-   role-tagged voice notes (You / Insurer rep / Coach), original + translated
-   text side by side, and the coach handing you the next point every turn.
-5. **Result** (`/result`) — the outcome, the full recording transcript
-   (downloadable), what to do next, and a drafted appeal letter.
+`demo/recourse-demo-voiced.mp4` is a one-minute narrated walkthrough
+of the whole flow. `demo/DEMO-SCRIPT.md` has the matching pitch
+script if you'd rather present it live.
 
 ## Stack
 
-Next.js 15 (App Router) · hand-rolled design system (no UI framework) ·
-provider-agnostic LLM adapter · ElevenLabs STT/TTS · Supabase (optional).
+Next.js 15 · Space Grotesk + Inter (self-hosted) · OpenAI (analysis,
+debate, embeddings) · LangChain (policy chunking + retrieval) ·
+ElevenLabs (speech in, speech out, voice cloning) · file-backed case
+database with a Supabase-ready schema in `supabase/schema.sql`.
+
+All configuration lives in `config/app.config.ts`.

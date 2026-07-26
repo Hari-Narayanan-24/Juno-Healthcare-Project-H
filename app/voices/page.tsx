@@ -23,12 +23,43 @@ export default function VoicesPage() {
   const recRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const previewAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const refresh = () => {
     setVoices(listVoices());
     setActiveId(getActiveVoiceId());
   };
   useEffect(refresh, []);
+
+  const playPreviewAudio = (src: string) => {
+    try {
+      previewAudioRef.current?.pause();
+      const el = new Audio(src);
+      previewAudioRef.current = el;
+      el.play();
+    } catch {}
+  };
+
+  // Leaving this page stops the mic, the timer and any playback dead.
+  useEffect(() => {
+    return () => {
+      try {
+        if (recRef.current && recRef.current.state !== "inactive") recRef.current.stop();
+      } catch {}
+      try {
+        recRef.current?.stream.getTracks().forEach((t) => t.stop());
+      } catch {}
+      recRef.current = null;
+      if (timerRef.current) clearInterval(timerRef.current);
+      try {
+        previewAudioRef.current?.pause();
+        previewAudioRef.current = null;
+      } catch {}
+      try {
+        window.speechSynthesis.cancel();
+      } catch {}
+    };
+  }, []);
 
   const preview = async (v: SavedVoice) => {
     if (v.source === "cloned" && v.voiceId) {
@@ -39,13 +70,13 @@ export default function VoicesPage() {
           body: JSON.stringify({ text: PREVIEW_LINE, voiceId: v.voiceId }),
         });
         if (r.ok) {
-          new Audio(URL.createObjectURL(await r.blob())).play();
+          playPreviewAudio(URL.createObjectURL(await r.blob()));
           return;
         }
       } catch {}
     }
     if (v.sampleB64) {
-      new Audio(`data:${v.sampleMime || "audio/webm"};base64,${v.sampleB64}`).play();
+      playPreviewAudio(`data:${v.sampleMime || "audio/webm"};base64,${v.sampleB64}`);
       return;
     }
     if (v.source === "default") {
@@ -56,7 +87,7 @@ export default function VoicesPage() {
           body: JSON.stringify({ text: PREVIEW_LINE, role: "user" }),
         });
         if (r.ok) {
-          new Audio(URL.createObjectURL(await r.blob())).play();
+          playPreviewAudio(URL.createObjectURL(await r.blob()));
           return;
         }
       } catch {}
@@ -73,6 +104,10 @@ export default function VoicesPage() {
       return;
     }
     setNote("");
+    try {
+      previewAudioRef.current?.pause();
+      window.speechSynthesis?.cancel();
+    } catch {}
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mr = new MediaRecorder(stream);

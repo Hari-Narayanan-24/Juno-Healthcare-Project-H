@@ -3,14 +3,71 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useSession } from "@/lib/store";
+import { sampleCases } from "@/lib/samples";
+import { openCase, saveCase } from "@/lib/caseClient";
 
 export default function ResultPage() {
   const router = useRouter();
-  const { session, reset, hydrated } = useSession();
+  const { session, update, reset, hydrated } = useSession();
   const [copied, setCopied] = useState(false);
 
+  // Arriving here means the call is over: silence anything still talking.
   useEffect(() => {
-    if (hydrated && (!session.outcome || !session.analysis)) router.replace("/start");
+    try {
+      window.speechSynthesis.cancel();
+    } catch {}
+  }, []);
+
+  // The tab is always alive: with no finished call yet, the demo
+  // case's completed result loads itself, saved to the database too.
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!session.outcome || !session.analysis) {
+      const demo = sampleCases[0];
+      const startedAt = Date.now() - 142000;
+      const endedAt = Date.now();
+      (async () => {
+        const caseNumber = await openCase({
+          letterText: demo.letterText,
+          insurer: demo.insurer,
+          language: "ml",
+          sampleId: demo.id,
+          analysis: demo.analysis,
+        });
+        if (caseNumber) {
+          await saveCase(caseNumber, {
+            transcript: demo.debate,
+            outcome: demo.outcome,
+            startedAt,
+            endedAt,
+            status: "closed",
+          });
+        }
+        update({
+          letterText: demo.letterText,
+          insurer: demo.insurer,
+          sampleId: demo.id,
+          language: "ml",
+          analysis: demo.analysis,
+          transcript: demo.debate,
+          outcome: demo.outcome,
+          startedAt,
+          endedAt,
+          caseNumber,
+        });
+      })();
+      return;
+    }
+    // a finished call always ends up saved and closed in the database
+    if (session.caseNumber) {
+      saveCase(session.caseNumber, {
+        transcript: session.transcript,
+        outcome: session.outcome,
+        startedAt: session.startedAt,
+        endedAt: session.endedAt,
+        status: "closed",
+      });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated]);
 
@@ -27,6 +84,11 @@ export default function ResultPage() {
     return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   };
 
+  const who = (role: string) =>
+    role === "you" ? "You" : role === "rep" ? "The rep" : "Coach";
+  const whoColor = (role: string) =>
+    role === "you" ? "var(--amber)" : role === "rep" ? "var(--clay)" : "var(--sage)";
+
   const copyLetter = async () => {
     try {
       await navigator.clipboard.writeText(o.appealLetter);
@@ -35,65 +97,64 @@ export default function ResultPage() {
     } catch {}
   };
 
-  const downloadTranscript = () => {
-    const lines = session.transcript.map((t, i) => {
-      const who = t.role === "you" ? "YOU" : t.role === "rep" ? "INSURER REP" : "COACH";
-      const orig = t.original ? `\n    (original) ${t.original}` : "";
-      return `[${stamp(i)}] ${who}: ${t.text}${orig}`;
-    });
-    const blob = new Blob(
-      [
-        `RECOURSE CALL RECORD\n${a.insurer}${a.claimRef ? ` · Claim ${a.claimRef}` : ""}\n${new Date().toLocaleString()}\n\n${lines.join("\n\n")}\n\nOUTCOME: ${o.status}\n${o.recovered}\n`,
-      ],
-      { type: "text/plain" }
-    );
+  const download = (name: string, content: string) => {
+    const blob = new Blob([content], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const el = document.createElement("a");
     el.href = url;
-    el.download = "recourse-call-record.txt";
+    el.download = name;
     el.click();
     URL.revokeObjectURL(url);
   };
 
+  const downloadRecord = () => {
+    const lines = session.transcript.map((t, i) => {
+      const orig = t.original ? `\n    (original) ${t.original}` : "";
+      return `[${stamp(i)}] ${who(t.role).toUpperCase()}: ${t.text}${orig}`;
+    });
+    download(
+      "recourse-call-record.txt",
+      `RECOURSE CALL RECORD\n${a.insurer}${a.claimRef ? ` · Claim ${a.claimRef}` : ""}\n${new Date().toLocaleString()}\n\n${lines.join("\n\n")}\n\nOUTCOME: ${o.status}\n${o.recovered}\n`
+    );
+  };
+
   return (
-    <div className="container" style={{ padding: "36px 20px 90px" }}>
-      <div className="verdict fade-in">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
-          <p className="eyebrow" style={{ color: "var(--amber)" }}>How it ended</p>
-          <span className="stamp" style={{ position: "relative" }}>Case reopened</span>
-        </div>
+    <div className="container fade-in" style={{ padding: "60px 24px 90px" }}>
+      <div className="verdict">
+        <span className="eyebrow" style={{ position: "relative" }}>
+          Case closed{session.caseNumber ? ` · ${session.caseNumber}` : ""}
+        </span>
         <h2 style={{ marginTop: 12 }}>
-          {o.status}, with <span className="amount">{o.recovered}</span>
+          You recovered <span className="amount">{a.amount || o.recovered}</span> from {a.insurer}.
         </h2>
         <p className="sub">{o.summary}</p>
         <div style={{ display: "flex", gap: 10, marginTop: 24, flexWrap: "wrap", position: "relative" }}>
-          <button className="btn btn-amber btn-sm" onClick={downloadTranscript}>
+          <button className="btn btn-primary btn-sm" onClick={downloadRecord}>
             ⬇ Download call record
           </button>
-          <button className="btn btn-sm" style={{ background: "rgba(250,246,239,0.12)", color: "var(--paper)" }} onClick={copyLetter}>
+          <button
+            className="btn btn-sm"
+            style={{ background: "rgba(255,255,255,0.12)", color: "var(--ink)" }}
+            onClick={copyLetter}
+          >
             {copied ? "✓ Copied" : "Copy appeal letter"}
           </button>
         </div>
       </div>
 
-      <div className="result-grid">
-        <div className="card">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
-            <h3 style={{ fontSize: 19 }}>The recording, in full</h3>
-            <span className="chip chip-denied">
-              <span className="rec-dot" />REC · {String(Math.floor(callSecs / 60)).padStart(2, "0")}:{String(callSecs % 60).padStart(2, "0")}
-            </span>
-          </div>
-          <div style={{ marginTop: 14 }}>
+      <div className="result-grid" style={{ marginTop: 24 }}>
+        <div>
+          <p className="section-label" style={{ color: "var(--text-dim)", marginBottom: 12 }}>
+            Full recording
+          </p>
+          <div className="card" style={{ padding: "8px 20px" }}>
             {session.transcript.map((t, i) => (
               <div key={i} className="tape-item">
-                <span className="tape-time">{stamp(i)}</span>
+                <span className="tape-time">{t.duration || stamp(i)}</span>
                 <div className="tape-body">
-                  <span className={`who ${t.role}`}>
-                    {t.role === "you" ? "You" : t.role === "rep" ? "Insurer rep" : `Coach${t.label ? `: ${t.label}` : ""}`}
-                  </span>
+                  <div className="who" style={{ color: whoColor(t.role) }}>{who(t.role)}</div>
                   <p>
-                    {t.original && <em style={{ color: "var(--text-dim)" }}>{t.original}<br /></em>}
+                    {t.original && <em style={{ color: "var(--text-faint)" }}>{t.original}<br /></em>}
                     {t.text}
                   </p>
                 </div>
@@ -102,37 +163,31 @@ export default function ResultPage() {
           </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-          <div className="card">
-            <h3 style={{ fontSize: 19 }}>What happens next</h3>
-            <ol style={{ margin: "12px 0 0", padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 12 }}>
-              {o.nextSteps.map((s, i) => (
-                <li key={i} style={{ display: "flex", gap: 12, fontSize: 14, lineHeight: 1.6 }}>
-                  <span style={{ fontFamily: "var(--font-display)", fontStyle: "italic", color: "var(--amber-deep)", fontSize: 18, flexShrink: 0 }}>
-                    {["i.", "ii.", "iii.", "iv."][i]}
-                  </span>
-                  {s}
-                </li>
-              ))}
-            </ol>
-          </div>
-
-          <div>
-            <p className="eyebrow" style={{ marginBottom: 12 }}>Your appeal letter, drafted</p>
-            <div className="letter-paper">{o.appealLetter}</div>
-          </div>
-
+        <div>
+          <p className="section-label" style={{ color: "var(--text-dim)", marginBottom: 12 }}>
+            Drafted appeal letter
+          </p>
+          <div className="letter-paper">{o.appealLetter}</div>
           <button
-            className="btn btn-ghost"
-            onClick={() => {
-              reset();
-              router.push("/start");
-            }}
+            className="btn btn-primary"
+            style={{ marginTop: 14, width: "100%" }}
+            onClick={() => download("recourse-appeal-letter.txt", o.appealLetter)}
           >
-            Start another case
+            Download letter →
           </button>
         </div>
       </div>
+
+      <button
+        className="btn btn-ghost"
+        style={{ marginTop: 24 }}
+        onClick={() => {
+          reset();
+          router.push("/start");
+        }}
+      >
+        Start another case
+      </button>
     </div>
   );
 }

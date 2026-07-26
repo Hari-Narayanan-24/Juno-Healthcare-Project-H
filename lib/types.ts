@@ -16,6 +16,8 @@ export interface DebateTurn {
   duration?: string;
   /** True when the turn was typed rather than spoken */
   typed?: boolean;
+  /** True when your AI agent produced this line, false when you spoke it yourself */
+  byAgent?: boolean;
 }
 
 export interface LeveragePoint {
@@ -91,6 +93,8 @@ export interface UserVoice {
 
 /** Everything the running session knows, kept in sessionStorage */
 export interface CaseSession {
+  /** Number assigned when the conversation starts, e.g. RC-2026-0001 */
+  caseNumber?: string;
   letterText: string;
   fileName?: string;
   insurer: string;

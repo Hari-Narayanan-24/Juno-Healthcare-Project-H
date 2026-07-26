@@ -4,8 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useSession } from "@/lib/store";
-import { sampleCases, ukInsurers, insurerPolicies } from "@/lib/samples";
-import { appConfig } from "@/config/app.config";
+import { sampleCases } from "@/lib/samples";
+
+const LANGUAGES = [
+  { code: "en", label: "English" },
+  { code: "ml", label: "Malayalam" },
+  { code: "hi", label: "Hindi" },
+  { code: "es", label: "Spanish" },
+  { code: "pl", label: "Polish" },
+];
 
 export default function StartPage() {
   const router = useRouter();
@@ -23,28 +30,26 @@ export default function StartPage() {
     setSampleId("");
     if (f.type.startsWith("text/") || /\.(txt|md)$/i.test(f.name)) {
       setText(await f.text());
-    } else {
-      // PDF / image: kept as the attached document; in live mode the
-      // API extracts it — for now ask for the text alongside.
-      if (!text) {
-        setText(
-          `[Attached document: ${f.name}]\n\nPaste the letter text here as well. The scanner reads the text directly.`
-        );
-      }
+    } else if (!text) {
+      setText(`[Attached document: ${f.name}]\n\nPaste the letter text here as well. The scanner reads the text directly.`);
     }
   };
 
-  const loadSample = (id: string) => {
-    const s = sampleCases.find((x) => x.id === id)!;
+  const loadAviva = () => {
+    const s = sampleCases[0];
     setText(s.letterText);
-    setInsurer(s.insurer);
-    setSampleId(id);
+    setInsurer("Aviva");
+    setSampleId(s.id);
+    setLanguage("ml");
     setFileName("");
-    if (id === "aviva-priya") setLanguage("ml");
-    else setLanguage("en");
   };
 
   const canScan = text.trim().length > 40;
+  const policyId = insurer.toLowerCase().includes("aviva")
+    ? "aviva"
+    : insurer.toLowerCase().includes("bupa")
+      ? "bupa"
+      : null;
 
   const go = () => {
     update({
@@ -61,17 +66,17 @@ export default function StartPage() {
   };
 
   return (
-    <div className="container" style={{ padding: "44px 20px 80px" }}>
+    <div className="container fade-in" style={{ padding: "60px 24px 90px" }}>
       <p className="eyebrow">Step one</p>
-      <h1 style={{ fontSize: "clamp(26px,4vw,38px)", marginTop: 12 }}>
+      <h1 style={{ fontSize: "clamp(28px,4vw,40px)", marginTop: 12 }}>
         Show us what they sent you.
       </h1>
       <p style={{ color: "var(--text-dim)", fontSize: 15, lineHeight: 1.7, marginTop: 10, maxWidth: "60ch" }}>
-        Paste the denial letter exactly as you received it, or drop the document.
-        The more of the letter you include, the sharper the case we can build.
+        Paste the denial letter exactly as you received it. The more of the
+        letter you include, the sharper the case we can build.
       </p>
 
-      <div className="split" style={{ marginTop: 30 }}>
+      <div className="split" style={{ marginTop: 32 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <textarea
             className="letterbox"
@@ -120,38 +125,36 @@ export default function StartPage() {
             <label>Who denied it?</label>
             <select className="select" value={insurer} onChange={(e) => setInsurer(e.target.value)}>
               <option value="">Select your insurer…</option>
-              {ukInsurers.map((u) => (
-                <option key={u} value={u}>{u}</option>
-              ))}
+              <option value="Aviva">Aviva</option>
+              <option value="Bupa">Bupa</option>
             </select>
-            {insurer && insurerPolicies[insurer] && (
-              <p style={{ fontSize: 12.5, marginTop: 8, lineHeight: 1.55, color: "var(--text-dim)" }}>
-                We hold their real policy wording.{" "}
-                <Link href={`/policy/${insurerPolicies[insurer].id}`} style={{ color: "var(--amber-deep)", fontWeight: 700, textDecoration: "underline" }}>
+            <p style={{ fontSize: 12.5, marginTop: 8, lineHeight: 1.55, color: "var(--text-dim)" }}>
+              We hold their real policy wording.{" "}
+              {policyId ? (
+                <Link href={`/policy/${policyId}`} style={{ cursor: "pointer", fontWeight: 700, color: "var(--amber)" }}>
                   Read it here →
-                </Link>{" "}
-                Every point we give you is checked against it.
-              </p>
-            )}
+                </Link>
+              ) : (
+                <span style={{ fontWeight: 700 }}>Read it here →</span>
+              )}{" "}
+              Every point we give you is checked against it.
+            </p>
           </div>
 
           <div className="field">
             <label>The language you'll speak in the debate</label>
             <select className="select" value={language} onChange={(e) => setLanguage(e.target.value)}>
-              {appConfig.languages.map((l) => (
+              {LANGUAGES.map((l) => (
                 <option key={l.code} value={l.code}>{l.label}</option>
               ))}
             </select>
-            <p style={{ fontSize: 12, color: "var(--text-dim)", marginTop: 6, lineHeight: 1.5 }}>
-              Speak naturally. The rep hears it in English and you see both versions.
-            </p>
           </div>
 
           <Link href="/voices" className="voice-card" style={{ display: "block" }}>
             <p className="voice-title">Who speaks for you? →</p>
             <p className="voice-sub">
-              A friendly voice is ready to say your lines. Or visit the Voices
-              tab and clone your own, so the call happens in your voice.
+              A friendly voice is ready to say your lines. Or clone your own so
+              the call happens in your voice.
             </p>
           </Link>
 
@@ -160,21 +163,19 @@ export default function StartPage() {
           </button>
 
           <div style={{ borderTop: "1px dashed var(--paper-line)", paddingTop: 18 }}>
-            <p style={{ fontSize: 13, fontWeight: 800, color: "var(--text-dim)", marginBottom: 12 }}>
+            <p style={{ fontSize: 13, fontWeight: 700, color: "var(--text-dim)", marginBottom: 12 }}>
               Want to see it working first?
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {sampleCases.map((s) => (
-                <button key={s.id} className="sample-card" onClick={() => loadSample(s.id)}>
-                  <span className="sample-avatar" style={{ background: `hsl(${s.insurerHue} 45% 45%)` }}>
-                    {s.persona[0]}
+              <button className="sample-card" onClick={loadAviva}>
+                <span className="sample-avatar">P</span>
+                <span>
+                  <span style={{ display: "block", fontSize: 14, fontWeight: 700, color: "var(--ink)" }}>
+                    Aviva — pre-existing condition denial
                   </span>
-                  <span>
-                    <span className="t" style={{ display: "block" }}>{s.label}</span>
-                    <span className="s">{s.persona}</span>
-                  </span>
-                </button>
-              ))}
+                  <span style={{ fontSize: 12.5, color: "var(--text-dim)" }}>Priya · speaks Malayalam</span>
+                </span>
+              </button>
             </div>
           </div>
         </div>
